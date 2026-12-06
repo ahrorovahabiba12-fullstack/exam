@@ -1,0 +1,415 @@
+generator client {
+  provider     = "prisma-client"
+  output       = "../generated/prisma"
+  moduleFormat = "cjs"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Gender {
+  male
+  female
+}
+
+model Users {
+  id                 Int                    @id @default(autoincrement())
+  username           String                 @unique @db.VarChar(64)
+  first_name         String                 @db.VarChar(32)
+  last_name          String                 @db.VarChar(32)
+  profile_image      String?                @db.VarChar(256)
+  gender             Gender
+  birth_date         DateTime               @db.Date
+  password           String                 @db.VarChar(128)
+  phone_number       String?                @db.VarChar(32)
+  userPermissions    UserPermissions[]
+  userRoles          UserRoles[]
+  userWordProgresses User_word_progress[]
+  wordListCategories Word_list_categories[]
+}
+
+model Permissions {
+  id              Int               @id @default(autoincrement())
+  resource        String            @db.VarChar(32)
+  action          String            @db.VarChar(32)
+  description     String?
+  rolePermissions RolePermissions[]
+  userPermissions UserPermissions[]
+
+  @@unique([resource, action])
+}
+
+model Roles {
+  id              Int               @id @default(autoincrement())
+  title           String            @unique @db.VarChar(128)
+  description     String?
+  rolePermissions RolePermissions[]
+  userRoles       UserRoles[]
+}
+
+model RolePermissions {
+  role_id       Int
+  permission_id Int
+
+  role       Roles       @relation(fields: [role_id], references: [id])
+  permission Permissions @relation(fields: [permission_id], references: [id])
+
+  @@id([role_id, permission_id])
+}
+
+model UserPermissions {
+  user_id       Int
+  permission_id Int
+  is_allowed    Boolean
+
+  user       Users       @relation(fields: [user_id], references: [id])
+  permission Permissions @relation(fields: [permission_id], references: [id])
+
+  @@id([user_id, permission_id])
+}
+
+model UserRoles {
+  user_id Int
+  role_id Int
+
+  user Users @relation(fields: [user_id], references: [id])
+  role Roles @relation(fields: [role_id], references: [id])
+
+  @@id([user_id, role_id])
+}
+
+enum thesaurusRelationType {
+  synonym
+  antonym
+  hypernym
+  hyponym
+  partMeronym
+  memberMeronym
+  substanceMeronym
+  partHolonym
+  memberHolonym
+  substanceHolonym
+  troponym
+  causeOf
+  entails
+  seeAlso
+}
+
+model Languages {
+  id           Int    @id @default(autoincrement())
+  title        String @unique @db.VarChar(64)
+  native_title String @unique @db.VarChar(64)
+  short_code   String @unique @db.VarChar(8)
+
+  is_rtl                  Boolean                    @default(false)
+  partsOfSpeeches         Parts_of_speech[]
+  relationRules           Relation_rules[]
+  pronunciationCategories Pronunciation_categories[]
+  propertyCategories      Property_categories[]
+  domains                 Domains[]
+  sourceDictionaries      Dictionaries[]             @relation("SourceLanguage")
+  targetDictionaries      Dictionaries[]             @relation("TargetLanguage")
+}
+
+model Parts_of_speech {
+  id          Int       @id @default(autoincrement())
+  language_id Int
+  language    Languages @relation(fields: [language_id], references: [id])
+
+  title       String  @db.VarChar(64)
+  short_title String? @db.VarChar(16)
+  description String?
+
+  position Int @default(1)
+
+  sourceRules           Relation_rules[]          @relation("SourceRelation")
+  targetRules           Relation_rules[]          @relation("TargetRelation")
+  posPropertyCategories Pos_property_categories[]
+  words                 Words[]
+}
+
+model Relation_rules {
+  id                       Int @id @default(autoincrement())
+  language_id              Int
+  source_part_of_speech_id Int
+  target_part_of_speech_id Int
+
+  relation_type thesaurusRelationType
+
+  language              Languages       @relation(fields: [language_id], references: [id])
+  source_part_of_speech Parts_of_speech @relation("SourceRelation", fields: [source_part_of_speech_id], references: [id])
+  target_part_of_speech Parts_of_speech @relation("TargetRelation", fields: [target_part_of_speech_id], references: [id])
+}
+
+model Pronunciation_categories {
+  id          Int     @id @default(autoincrement())
+  language_id Int
+  title       String  @db.VarChar(128)
+  description String?
+  position    Int     @default(1)
+
+  language       Languages        @relation(fields: [language_id], references: [id])
+  pronunciations Pronunciations[]
+
+  @@unique([language_id, title])
+}
+
+model Property_categories {
+  id                    Int     @id @default(autoincrement())
+  language_id           Int
+  title                 String  @db.VarChar(64)
+  description           String? @db.Text
+  is_mutually_exclusive Boolean @default(false)
+
+  language Languages @relation(fields: [language_id], references: [id])
+
+  position              Int                       @default(1)
+  posPropertyCategories Pos_property_categories[]
+  properties            Properties[]
+
+  @@unique([language_id, title])
+}
+
+model Pos_property_categories {
+  part_of_speech_id    Int
+  property_category_id Int
+
+  part_of_speech    Parts_of_speech     @relation(fields: [part_of_speech_id], references: [id])
+  property_category Property_categories @relation(fields: [property_category_id], references: [id])
+
+  @@id([part_of_speech_id, property_category_id])
+}
+
+model Properties {
+  id          Int     @id @default(autoincrement())
+  categoryId  Int
+  value       String  @db.VarChar(64)
+  description String? @db.Text
+  position    Int     @default(1)
+
+  category          Property_categories  @relation(fields: [categoryId], references: [id])
+  meaningProperties Meaning_properties[]
+}
+
+model Domains {
+  id          Int     @id @default(autoincrement())
+  language_id Int
+  parent_id   Int?
+  title       String  @db.VarChar(128)
+  description String? @db.Text
+  position    Int     @default(1)
+
+  language Languages @relation(fields: [language_id], references: [id])
+
+  parent         Domains?          @relation("DomainHierarchy", fields: [parent_id], references: [id])
+  children       Domains[]         @relation("DomainHierarchy")
+  meaningDomains Meaning_domains[]
+
+  @@unique([language_id, parent_id, title])
+}
+
+model Dictionaries {
+  id          Int     @id @default(autoincrement())
+  title       String  @db.VarChar(128)
+  description String?
+
+  source_language_id Int
+  target_language_id Int
+
+  source_language Languages @relation("SourceLanguage", fields: [source_language_id], references: [id])
+  target_language Languages @relation("TargetLanguage", fields: [target_language_id], references: [id])
+
+  word_count         Int                    @default(0)
+  is_active          Boolean                @default(false)
+  words              Words[]
+  translations       Translations[]
+  wordListCategories Word_list_categories[]
+}
+
+model Words {
+  id                Int @id @default(autoincrement())
+  dictionary_id     Int
+  part_of_speech_id Int
+
+  value            String @db.VarChar(128)
+  normalized_value String @db.VarChar(128)
+
+  dictionary     Dictionaries    @relation(fields: [dictionary_id], references: [id])
+  part_of_speech Parts_of_speech @relation(fields: [part_of_speech_id], references: [id])
+
+  pronunciations     Pronunciations[]
+  meanings           Meanings[]
+  translations       Translations[]
+  userWordProgresses User_word_progress[]
+  wordListItems      Word_list_items[]
+}
+
+model Pronunciations {
+  id          Int                      @id @default(autoincrement())
+  word_id     Int
+  word        Words                    @relation(fields: [word_id], references: [id])
+  category_id Int
+  category    Pronunciation_categories @relation(fields: [category_id], references: [id])
+
+  value String  @db.VarChar(128)
+  audio String? @db.VarChar(256)
+}
+
+model Meanings {
+  id      Int   @id @default(autoincrement())
+  word_id Int
+  word    Words @relation(fields: [word_id], references: [id])
+
+  short_value      String?    @db.VarChar(128)
+  value            String     @db.Text
+  normalized_value String?
+  notes            String?    @db.Text
+  cefr_level       cefrLevel?
+
+  position          Int                  @default(1)
+  examples          Examples[]
+  meaningDomains    Meaning_domains[]
+  meaningProperties Meaning_properties[]
+  translations      Translations[]
+  collocations      Collocations[]
+  sourceRelations   Meaning_relations[]  @relation("SourceMeaningRelation")
+  targetRelations   Meaning_relations[]  @relation("TargetMeaningRelation")
+}
+
+model Examples {
+  id         Int      @id @default(autoincrement())
+  meaning_id Int
+  meaning    Meanings @relation(fields: [meaning_id], references: [id])
+
+  value String
+  usage String
+}
+
+model Meaning_domains {
+  meaning_id Int
+  meaning    Meanings @relation(fields: [meaning_id], references: [id])
+  domain_id  Int
+  domain     Domains  @relation(fields: [domain_id], references: [id])
+
+  @@id([meaning_id, domain_id])
+}
+
+model Meaning_properties {
+  meaning_id  Int
+  meaning     Meanings   @relation(fields: [meaning_id], references: [id])
+  property_id Int
+  property    Properties @relation(fields: [property_id], references: [id])
+
+  @@id([meaning_id, property_id])
+}
+
+model Meaning_relations {
+  source_meaning_id Int
+  source_meaning    Meanings @relation("SourceMeaningRelation", fields: [source_meaning_id], references: [id])
+  target_meaning_id Int
+  target_meaning    Meanings @relation("TargetMeaningRelation", fields: [target_meaning_id], references: [id])
+
+  relation_type thesaurusRelationType
+
+  @@id([source_meaning_id, target_meaning_id, relation_type])
+}
+
+model Translations {
+  id            Int          @id @default(autoincrement())
+  dictionary_id Int
+  dictionary    Dictionaries @relation(fields: [dictionary_id], references: [id])
+  word_id       Int
+  word          Words        @relation(fields: [word_id], references: [id])
+  meaning_id    Int
+  meaning       Meanings     @relation(fields: [meaning_id], references: [id])
+
+  value            String  @db.VarChar(512)
+  normalized_value String  @db.VarChar(512)
+  notes            String? @db.Text
+
+  position Int @default(1)
+}
+
+enum cefrLevel {
+  a1
+  a2
+  b1
+  b2
+  c1
+  c2
+}
+
+model Collocations {
+  id         Int      @id @default(autoincrement())
+  meaning_id Int
+  meaning    Meanings @relation(fields: [meaning_id], references: [id])
+
+  value            String  @db.VarChar(256)
+  normalized_value String  @db.VarChar(256)
+  notes            String? @db.Text
+
+  position Int @default(1)
+}
+
+enum learningStatus {
+  new
+  learning
+  mastered
+}
+
+model User_word_progress {
+  user_id Int
+  user    Users @relation(fields: [user_id], references: [id])
+  word_id Int
+  word    Words @relation(fields: [word_id], references: [id])
+
+  status learningStatus @default(new)
+
+  @@id([user_id, word_id])
+}
+
+model Word_list_categories {
+  id            Int  @id @default(autoincrement())
+  user_id       Int
+  dictionary_id Int
+  parent_id     Int?
+
+  title       String  @db.VarChar(128)
+  description String? @db.Text
+
+  list_count Int @default(0)
+  word_count Int @default(0)
+  position   Int @default(1)
+
+  user       Users        @relation(fields: [user_id], references: [id])
+  dictionary Dictionaries @relation(fields: [dictionary_id], references: [id])
+
+  parent    Word_list_categories?  @relation("CategoryHierarchy", fields: [parent_id], references: [id])
+  children  Word_list_categories[] @relation("CategoryHierarchy")
+  wordLists Word_lists[]
+}
+
+model Word_lists {
+  id          Int     @id @default(autoincrement())
+  title       String  @db.VarChar(128)
+  description String? @db.Text
+
+  category_id Int
+  category    Word_list_categories @relation(fields: [category_id], references: [id])
+
+  word_count    Int               @default(0)
+  position      Int               @default(1)
+  wordListItems Word_list_items[]
+}
+
+model Word_list_items {
+  word_list_id Int
+  word_list    Word_lists @relation(fields: [word_list_id], references: [id])
+  word_id      Int
+  word         Words      @relation(fields: [word_id], references: [id])
+
+  position Int @default(1)
+
+  @@id([word_list_id, word_id])
+}
